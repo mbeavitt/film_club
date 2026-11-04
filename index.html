@@ -57,6 +57,17 @@
     font-family: 'Outfit', sans-serif;
   }
   .controls button:hover { background: rgba(255,255,255,0.1); }
+  .controls select {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-size: 13px;
+    font-family: 'Outfit', sans-serif;
+    cursor: pointer;
+  }
+  .controls select option { background: #16161a; color: #fff; }
   .controls button.primary {
     background: rgba(255,255,255,0.12);
     border-color: rgba(255,255,255,0.15);
@@ -218,6 +229,11 @@
   <button id="toggleBtn">Hide Form</button>
   <button class="primary" id="generateBtn">Generate</button>
   <button id="exportBtn">Export JPEG</button>
+  <select id="printLayout" title="How many posters to fit on each A4 sheet">
+    <option value="a4">1 × A4</option>
+    <option value="a5" selected>2 × A5</option>
+    <option value="a6">4 × A6</option>
+  </select>
   <button id="printBtn">Print PDF</button>
   <div class="ctrl-divider"></div>
   <button id="saveJsonBtn">Save JSON</button>
@@ -506,26 +522,39 @@ document.getElementById('toggleBtn').addEventListener('click', function() {
   this.textContent = editor.classList.contains('hidden') ? 'Show Form' : 'Hide Form';
 });
 
+// Print layouts: every sheet is A4; posters tile it in a grid with cut guides.
+const PRINT_LAYOUTS = {
+  a4: { orientation: 'portrait',  pageW: 210, pageH: 297, cols: 1, rows: 1, scale: 3.5 },
+  a5: { orientation: 'landscape', pageW: 297, pageH: 210, cols: 2, rows: 1, scale: 2.5 },
+  a6: { orientation: 'portrait',  pageW: 210, pageH: 297, cols: 2, rows: 2, scale: 1.8 },
+};
+
 document.getElementById('printBtn').addEventListener('click', () => {
   const poster = document.getElementById('poster');
   const btn = document.getElementById('printBtn');
+  const layoutKey = document.getElementById('printLayout').value;
+  const L = PRINT_LAYOUTS[layoutKey];
   btn.textContent = 'Rendering…';
   btn.disabled = true;
-  // Scale to match A5 at ~200dpi: A5 is 148×210mm; poster DOM is 700×950px
-  html2canvas(poster, { scale: 2.5, backgroundColor: posterBg, useCORS: true, logging: false })
+  // Render scale chosen per layout for roughly print-quality (~200–300dpi) output
+  html2canvas(poster, { scale: L.scale, backgroundColor: posterBg, useCORS: true, logging: false })
     .then(canvas => {
       const imgData = canvas.toDataURL('image/jpeg', 0.95);
       const { jsPDF } = window.jspdf;
-      // A4 landscape = 297×210mm; two A5 (148.5×210mm each) fill it exactly
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-      const halfW = 297 / 2; // 148.5mm
-      pdf.addImage(imgData, 'JPEG', 0,      0, halfW, 210);
-      pdf.addImage(imgData, 'JPEG', halfW,  0, halfW, 210);
-      // Thin cut guide between the two posters
+      const pdf = new jsPDF({ orientation: L.orientation, unit: 'mm', format: 'a4' });
+      const cellW = L.pageW / L.cols;
+      const cellH = L.pageH / L.rows;
+      for (let r = 0; r < L.rows; r++) {
+        for (let c = 0; c < L.cols; c++) {
+          pdf.addImage(imgData, 'JPEG', c * cellW, r * cellH, cellW, cellH);
+        }
+      }
+      // Thin cut guides between posters
       pdf.setDrawColor(180, 180, 180);
       pdf.setLineWidth(0.15);
-      pdf.line(halfW, 0, halfW, 210);
-      pdf.save('film-club-poster.pdf');
+      for (let c = 1; c < L.cols; c++) pdf.line(c * cellW, 0, c * cellW, L.pageH);
+      for (let r = 1; r < L.rows; r++) pdf.line(0, r * cellH, L.pageW, r * cellH);
+      pdf.save(`film-club-poster-${layoutKey}.pdf`);
     })
     .finally(() => {
       btn.textContent = 'Print PDF';

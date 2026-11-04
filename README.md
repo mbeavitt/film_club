@@ -14,7 +14,7 @@ You can make a poster using our default template using this web tool:
    - Background sliders (Count / Size / Spread / Opacity) - adjust the coloured glow blobs behind the text. Hover over each for a hint.
 4. Save your poster:
    - Export JPEG - a shareable image for WhatsApp etc.
-   - Print PDF - an A4 sheet with two A5 copies side-by-side
+   - Print PDF - an A4 sheet; pick the layout from the dropdown next to the button: 1 × A4, 2 × A5 side-by-side, or 4 × A6 in a grid (with cut guides)
 
 
 ### For whoever maintains this
