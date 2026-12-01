@@ -311,14 +311,24 @@ function showMessage(head, text) {
 
 function showDone(status, already) {
   if (!$('soon').hidden) return;
+  if (already) {
+    // The server doesn't say whether that email is going or waitlisted, since anyone can type any email.
+    $('doneHead').textContent = "You're already signed up";
+    $('doneText').textContent = 'That email is already on the list for this trip. Your confirmation email has the details and a link to cancel.';
+    $('waBtn').hidden = true;
+    $('cancelStart').hidden = true;
+    $('cancelConfirm').hidden = true;
+    $('doneError').textContent = '';
+    return show('doneBox');
+  }
   const going = status === 'going';
   $('doneHead').textContent = going ? "You're in!" : "You're on the waitlist";
-  $('doneText').textContent = (already ? "You'd already signed up with that email. " : '') + (going
+  $('doneText').textContent = (going
     ? "We've emailed you a confirmation, with a cancel link in case your plans change."
     : "We'll email you straight away if a space opens up. Your cancel link is in that email too.");
   $('waBtn').hidden = !(going && ev.whatsapp_link);
   if (ev.whatsapp_link) $('waBtn').href = ev.whatsapp_link;
-  $('cancelStart').hidden = !store.get(); // a repeat signup on a new device has no token; the email has the cancel link
+  $('cancelStart').hidden = !store.get();
   $('cancelConfirm').hidden = true;
   $('doneError').textContent = '';
   show('doneBox');

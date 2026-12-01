@@ -70,8 +70,8 @@ function signup_(body) {
   var rows = rowsForEvent_(values, ev.event_id);
   var existing = rows.filter(function (r) { return r.data[COL.email] === email && r.data[COL.status] !== 'cancelled'; })[0];
   if (existing) {
-    // No token here: anyone can type someone else's email, and the token is what lets you cancel.
-    return Object.assign(publicEvent_(ev, values), { ok: true, already: true, status: existing.data[COL.status] });
+    // No token or status here: anyone can type someone else's email.
+    return Object.assign(publicEvent_(ev, values), { ok: true, already: true });
   }
 
   var going = rows.filter(function (r) { return r.data[COL.status] === 'going'; }).length;
@@ -91,6 +91,7 @@ function cancel_(token) {
   var sh = signupsSheet_();
   var row = findByToken_(sh.getDataRange().getValues(), token);
   if (!row) throw new Error('We couldn\'t find that signup.');
+  if (String(row.data[COL.event]) !== ev.event_id) throw new Error('That signup was for an earlier trip.');
   var wasGoing = row.data[COL.status] === 'going';
   if (row.data[COL.status] !== 'cancelled') {
     sh.getRange(row.index, COL.status + 1, 1, 3).setValues([['cancelled', row.data[COL.token], new Date()]]);
