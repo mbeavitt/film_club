@@ -15,13 +15,27 @@ var COL = { ts: 0, event: 1, name: 2, email: 3, phone: 4, status: 5, token: 6, c
 
 // ---------- web endpoints ----------
 
+// Page loads only read, so they skip the lock unless someone needs moving off
+// the waitlist. Emails are queued while the lock is held and sent after it is
+// released, so a rush of signups doesn't wait on the mail server.
+
 function doGet(e) {
   var p = (e && e.parameter) || {};
   try {
-    if (p.action === 'status') return json_(withLock_(function () { return status_(p.token); }));
-    return json_(withLock_(function () { promote_(); return publicEvent_(); }));
+    var ev = event_();
+    var values = signupValues_();
+    var c = counts_(values, ev.event_id);
+    if (c.going < ev.capacity && c.waitlist > 0) {
+      withLock_(promote_);
+      values = signupValues_();
+    }
+    var out = publicEvent_(ev, values);
+    if (p.action === 'status') Object.assign(out, statusOf_(values, ev, p.token));
+    return json_(out);
   } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
+    return json_(errorOut_(err));
+  } finally {
+    sendQueuedEmails_();
   }
 }
 
@@ -35,11 +49,13 @@ function doPost(e) {
     });
     return json_(result);
   } catch (err) {
-    return json_({ ok: false, error: String(err.message || err) });
+    return json_(errorOut_(err));
+  } finally {
+    sendQueuedEmails_();
   }
 }
 
-// ---------- actions ----------
+// ---------- actions (called inside the lock) ----------
 
 function signup_(body) {
   var ev = event_();
@@ -50,27 +66,30 @@ function signup_(body) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('That email address doesn\'t look right.');
 
   var sh = signupsSheet_();
-  var rows = rowsForEvent_(sh, ev.event_id);
+  var values = sh.getDataRange().getValues();
+  var rows = rowsForEvent_(values, ev.event_id);
   var existing = rows.filter(function (r) { return r.data[COL.email] === email && r.data[COL.status] !== 'cancelled'; })[0];
   if (existing) {
     // No token here: anyone can type someone else's email, and the token is what lets you cancel.
-    return Object.assign(publicEvent_(), { ok: true, already: true, status: existing.data[COL.status] });
+    return Object.assign(publicEvent_(ev, values), { ok: true, already: true, status: existing.data[COL.status] });
   }
 
   var going = rows.filter(function (r) { return r.data[COL.status] === 'going'; }).length;
   var status = going < ev.capacity ? 'going' : 'waitlist';
   var token = Utilities.getUuid();
-  sh.appendRow([new Date(), ev.event_id, name, email, phone ? "'" + phone.replace(/^'/, '') : '', status, token, '']);
+  var row = [new Date(), ev.event_id, name, email, phone ? "'" + phone.replace(/^'/, '') : '', status, token, ''];
+  sh.appendRow(row);
   SpreadsheetApp.flush();
+  values.push(row);
 
-  sendEmail_(ev, { name: name, email: email, token: token }, status === 'going' ? 'going' : 'waitlist');
-  return Object.assign(publicEvent_(), { ok: true, status: status, token: token });
+  queueEmail_(ev, { name: name, email: email, token: token }, status === 'going' ? 'going' : 'waitlist');
+  return Object.assign(publicEvent_(ev, values), { ok: true, status: status, token: token });
 }
 
 function cancel_(token) {
   var ev = event_();
   var sh = signupsSheet_();
-  var row = findByToken_(sh, token);
+  var row = findByToken_(sh.getDataRange().getValues(), token);
   if (!row) throw new Error('We couldn\'t find that signup.');
   var wasGoing = row.data[COL.status] === 'going';
   if (row.data[COL.status] !== 'cancelled') {
@@ -78,30 +97,29 @@ function cancel_(token) {
     SpreadsheetApp.flush();
   }
   if (wasGoing) promote_();
-  return Object.assign(publicEvent_(), { ok: true, status: 'cancelled' });
-}
-
-function status_(token) {
-  var row = findByToken_(signupsSheet_(), token);
-  var ev = publicEvent_();
-  if (!row || row.data[COL.event] !== ev.event_id) return Object.assign(ev, { ok: true, status: 'none' });
-  return Object.assign(ev, { ok: true, status: row.data[COL.status], name: row.data[COL.name] });
+  return Object.assign(publicEvent_(ev, sh.getDataRange().getValues()), { ok: true, status: 'cancelled' });
 }
 
 /** Moves people off the waitlist (oldest first) while there is space. */
 function promote_() {
   var ev = event_();
   var sh = signupsSheet_();
-  var rows = rowsForEvent_(sh, ev.event_id);
+  var rows = rowsForEvent_(sh.getDataRange().getValues(), ev.event_id);
   var going = rows.filter(function (r) { return r.data[COL.status] === 'going'; }).length;
   var waiting = rows.filter(function (r) { return r.data[COL.status] === 'waitlist'; });
   while (going < ev.capacity && waiting.length) {
     var r = waiting.shift();
     sh.getRange(r.index, COL.status + 1, 1, 3).setValues([['going', r.data[COL.token], new Date()]]);
     going++;
-    sendEmail_(ev, { name: r.data[COL.name], email: r.data[COL.email], token: r.data[COL.token] }, 'promoted');
+    queueEmail_(ev, { name: r.data[COL.name], email: r.data[COL.email], token: r.data[COL.token] }, 'promoted');
   }
   SpreadsheetApp.flush();
+}
+
+function statusOf_(values, ev, token) {
+  var row = findByToken_(values, token);
+  if (!row || row.data[COL.event] !== ev.event_id) return { status: 'none' };
+  return { status: row.data[COL.status], name: row.data[COL.name] };
 }
 
 // ---------- data ----------
@@ -115,7 +133,7 @@ function event_() {
     if (!k || k === 'setting') return;
     var v = r[1];
     if (v instanceof Date && k === 'event_id') v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
-    else if (v instanceof Date && k !== 'showtime' && k !== 'opens_at') v = Utilities.formatDate(v, TZ, 'h:mm a').toLowerCase();
+    else if (v instanceof Date && k !== 'showtime' && k !== 'opens_at') v = Utilities.formatDate(v, TZ, 'HH:mm');
     ev[k] = v;
   });
   ev.capacity = Number(ev.capacity) || 0;
@@ -130,14 +148,17 @@ function notYetOpen_(ev) {
   return !!(ev.opens_at && new Date() < ev.opens_at);
 }
 
-function publicEvent_() {
-  var ev = event_();
+function counts_(values, eventId) {
+  var rows = rowsForEvent_(values, eventId);
+  var n = function (status) { return rows.filter(function (r) { return r.data[COL.status] === status; }).length; };
+  return { going: n('going'), waitlist: n('waitlist') };
+}
+
+function publicEvent_(ev, values) {
   if (notYetOpen_(ev)) {
     return { ok: true, upcoming: true, opens_at: ev.opens_at.toISOString(), now: new Date().toISOString(), event_id: ev.event_id };
   }
-  var rows = rowsForEvent_(signupsSheet_(), ev.event_id);
-  var going = rows.filter(function (r) { return r.data[COL.status] === 'going'; }).length;
-  var waitlist = rows.filter(function (r) { return r.data[COL.status] === 'waitlist'; }).length;
+  var c = counts_(values, ev.event_id);
   var film = film_(ev);
   return {
     ok: true,
@@ -154,9 +175,9 @@ function publicEvent_() {
     meet_time: ev.meet_time || '',
     meet_place: ev.meet_place || '',
     capacity: ev.capacity,
-    going: going,
-    waitlist: waitlist,
-    left: Math.max(0, ev.capacity - going),
+    going: c.going,
+    waitlist: c.waitlist,
+    left: Math.max(0, ev.capacity - c.going),
     open: ev.open,
     whatsapp_link: ev.whatsapp_link || ''
   };
@@ -199,8 +220,11 @@ function signupsSheet_() {
   return sh;
 }
 
-function rowsForEvent_(sh, eventId) {
-  var values = sh.getDataRange().getValues();
+function signupValues_() {
+  return signupsSheet_().getDataRange().getValues();
+}
+
+function rowsForEvent_(values, eventId) {
   var out = [];
   for (var i = 1; i < values.length; i++) {
     if (String(values[i][COL.event]) === eventId) out.push({ index: i + 1, data: values[i] });
@@ -208,9 +232,8 @@ function rowsForEvent_(sh, eventId) {
   return out;
 }
 
-function findByToken_(sh, token) {
+function findByToken_(values, token) {
   if (!token) return null;
-  var values = sh.getDataRange().getValues();
   for (var i = 1; i < values.length; i++) {
     if (values[i][COL.token] === token) return { index: i + 1, data: values[i] };
   }
@@ -219,9 +242,19 @@ function findByToken_(sh, token) {
 
 // ---------- email ----------
 
+var emailQueue_ = [];
+
+function queueEmail_(ev, person, kind) {
+  emailQueue_.push([ev, person, kind]);
+}
+
+function sendQueuedEmails_() {
+  while (emailQueue_.length) sendEmail_.apply(null, emailQueue_.shift());
+}
+
 function sendEmail_(ev, person, kind) {
   try {
-    var when = ev.showtime instanceof Date ? Utilities.formatDate(ev.showtime, TZ, "EEE d MMM 'at' h:mm a") : String(ev.showtime);
+    var when = ev.showtime instanceof Date ? Utilities.formatDate(ev.showtime, TZ, "EEE d MMM 'at' HH:mm") : String(ev.showtime);
     var page = String(ev.signup_page_url || '');
     var cancelUrl = page + (page.indexOf('?') >= 0 ? '&' : '?') + 'cancel=' + person.token;
     var meet = [ev.meet_time, ev.meet_place].filter(String).join(', ');
@@ -260,11 +293,13 @@ function onOpen() {
     .addToUi();
 }
 
-function promoteNow() { withLock_(promote_); }
+function promoteNow() {
+  try { withLock_(promote_); } finally { sendQueuedEmails_(); }
+}
 
 function showContacts() {
   var ev = event_();
-  var rows = rowsForEvent_(signupsSheet_(), ev.event_id);
+  var rows = rowsForEvent_(signupValues_(), ev.event_id);
   var pick = function (status) { return rows.filter(function (r) { return r.data[COL.status] === status; }); };
   var block = function (title, list) {
     var emails = list.map(function (r) { return r.data[COL.email]; }).join(', ');
@@ -294,7 +329,7 @@ function setup() {
       ['screen', 'Screen 1', ''],
       ['cinema', 'Arts Picturehouse Cambridge', ''],
       ['cinema_url', 'https://www.picturehouses.com/cinema/arts-picturehouse-cambridge', ''],
-      ['meet_time', '6:50 pm', ''],
+      ['meet_time', '18:50', ''],
       ['meet_place', "Porters' Lodge", ''],
       ['capacity', 10, 'Raise this any time; the waitlist moves up automatically'],
       ['open', true, 'Set to FALSE to close signups'],
@@ -305,9 +340,9 @@ function setup() {
       ['image_url', '', 'Optional override for the film image']
     ];
     ev.getRange(1, 1, rows.length, 3).setValues(rows);
-    ev.getRange('B10').setNumberFormat('@').setValue('6:50 pm');
-    ev.getRange('B6').setNumberFormat('ddd d mmm yyyy, h:mm am/pm');
-    ev.getRange('B14').setNumberFormat('ddd d mmm yyyy, h:mm am/pm');
+    ev.getRange('B10').setNumberFormat('@').setValue('18:50');
+    ev.getRange('B6').setNumberFormat('ddd d mmm yyyy, HH:mm');
+    ev.getRange('B14').setNumberFormat('ddd d mmm yyyy, HH:mm');
     ev.getRange('A1:C1').setFontWeight('bold');
     ev.setColumnWidth(1, 150); ev.setColumnWidth(2, 320); ev.setColumnWidth(3, 380);
     ev.setFrozenRows(1);
@@ -324,8 +359,18 @@ function setup() {
 
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(25000)) throw busyError_();
   try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function busyError_() {
+  var err = new Error('Lots of people are signing up right now. Please try again in a moment.');
+  err.busy = true;
+  return err;
+}
+
+function errorOut_(err) {
+  return { ok: false, busy: !!err.busy, error: String(err.message || err) };
 }
 
 function json_(obj) {

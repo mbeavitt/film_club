@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Darwin Film Club · Cinema trip</title>
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://image.tmdb.org">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
@@ -58,6 +61,16 @@
   .loading { padding: 80px 22px; text-align: center; color: #5b5560; }
   .demo { background: #fff3c4; color: #5c4400; font-size: 13px; padding: 8px 22px; }
   .error:empty { display: none; }
+  .skeleton .sk { color: transparent !important; text-decoration: none !important; background: #eeeaed; border-radius: 8px; display: inline-block; animation: pulse 1.2s ease-in-out infinite alternate; }
+  .skeleton h1 { flex: 1; }
+  .skeleton #filmLink { width: 70%; min-height: 1.1em; }
+  .skeleton #cinema { width: 55%; min-height: 1em; }
+  .skeleton #bigCount { width: 30%; min-height: 1em; background: #f3e1db; }
+  .skeleton #goingCount { width: 60px; min-height: 1em; background: #f3e1db; }
+  .skeleton #showtime, .skeleton #meet { width: 50%; min-height: 1em; }
+  .skeleton #cert, .skeleton #screen, .skeleton #calBtn, .skeleton .sheet > hr ~ * { display: none !important; }
+  @keyframes pulse { to { opacity: 0.5; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton .sk { animation: none; } }
   .soon { padding: 72px 22px 88px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
   .soon .label { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5b5560; }
   .soon .when { font-size: 26px; font-weight: 700; }
@@ -75,7 +88,7 @@
   <header><span>Darwin Film Club</span></header>
   <div class="demo" id="demoNote" hidden>Demo mode: nothing is saved. Set API_URL at the bottom of this file to go live.</div>
 
-  <div class="loading" id="loading">Loading…</div>
+  <div class="loading" id="loading" hidden></div>
 
   <div class="soon" id="soon" hidden>
     <span class="label">Signups open</span>
@@ -83,26 +96,26 @@
     <span class="count" id="soonCount"></span>
   </div>
 
-  <main id="main" hidden>
+  <main id="main" class="skeleton" aria-busy="true">
     <div class="hero" id="hero" role="img" aria-label="Film still"></div>
     <div class="sheet">
       <div>
         <div class="titlerow">
-          <h1><a id="filmLink" href="#" target="_blank" rel="noopener"></a></h1>
+          <h1><a id="filmLink" class="sk" href="#" target="_blank" rel="noopener"></a></h1>
           <span class="cert" id="cert" hidden></span>
         </div>
-        <a class="cinema" id="cinema" target="_blank" rel="noopener"></a>
+        <a class="sk cinema" id="cinema" target="_blank" rel="noopener"></a>
       </div>
 
       <div class="counter">
-        <div class="top"><span class="label">Spaces left</span><span class="muted" id="goingCount"></span></div>
-        <div class="big" id="bigCount"></div>
+        <div class="top"><span class="label">Spaces left</span><span class="sk muted" id="goingCount"></span></div>
+        <div class="sk big" id="bigCount"></div>
         <div class="bar"><div id="barFill"></div></div>
       </div>
 
       <div class="detail">
         <span class="label">Showtime</span>
-        <span class="value" id="showtime"></span>
+        <span class="sk value" id="showtime"></span>
         <span class="sub" id="screen"></span>
         <button class="linkbtn" id="calBtn" type="button" aria-expanded="false">Add to calendar</button>
         <div class="cal-options" id="calOptions" hidden>
@@ -113,7 +126,7 @@
 
       <div class="detail" id="meetBlock">
         <span class="label">Meet</span>
-        <span class="value" id="meet"></span>
+        <span class="sk value" id="meet"></span>
       </div>
 
       <hr>
@@ -182,7 +195,7 @@ const store = {
 };
 
 // ---------- API ----------
-async function api(method, data) {
+async function api(method, data, attempt = 0) {
   if (DEMO) return demoApi(method, data);
   let res;
   if (method === 'GET') {
@@ -193,14 +206,19 @@ async function api(method, data) {
     res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(data) });
   }
   const json = await res.json();
+  if (!json.ok && json.busy && attempt < 4) {
+    // Lots of people at once: wait a moment and try again, rather than showing an error.
+    await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
+    return api(method, data, attempt + 1);
+  }
   if (!json.ok) throw new Error(json.error || 'Something went wrong.');
   return json;
 }
 
 // ---------- rendering ----------
 const fmtDate = (iso) => new Date(iso).toLocaleString('en-GB', {
-  timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
-}).replace(' at ', ', ').replace(/\s?(am|pm)$/i, (m) => ' ' + m.trim().toLowerCase());
+  timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}).replace(' at ', ', ');
 
 let soonTimer = null;
 function renderSoon(data) {
@@ -231,6 +249,8 @@ function renderSoon(data) {
 function renderEvent(data) {
   if (data.upcoming) return renderSoon(data);
   $('soon').hidden = true;
+  $('main').classList.remove('skeleton');
+  $('main').removeAttribute('aria-busy');
   ev = data;
   document.title = data.film_title + ' · Darwin Film Club';
   if (data.image_url) $('hero').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.05), rgba(0,0,0,0.25)), url("${data.image_url}")`;
@@ -401,6 +421,8 @@ async function start() {
       showForm();
     }
   } catch (err) {
+    $('main').hidden = true;
+    $('loading').hidden = false;
     $('loading').textContent = "Couldn't load the trip details. Try refreshing in a moment.";
   }
 }
@@ -412,7 +434,7 @@ const demo = {
     film_url: 'https://letterboxd.com/search/films/You%20Can%20See%20Everything/', image_url: '', runtime: null,
     showtime: '2026-12-06T19:00:00Z', screen: 'Screen 1', cinema: 'Arts Picturehouse Cambridge',
     cinema_url: 'https://www.picturehouses.com/cinema/arts-picturehouse-cambridge',
-    meet_time: '6:50 pm', meet_place: "Porters' Lodge", capacity: 10, going: 6, waitlist: 0, open: true,
+    meet_time: '18:50', meet_place: "Porters' Lodge", capacity: 10, going: 6, waitlist: 0, open: true,
     whatsapp_link: 'https://chat.whatsapp.com/',
   },
   people: {},
