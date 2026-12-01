@@ -16,6 +16,13 @@ You can make a poster using our default template using this web tool:
    - Export JPEG - a shareable image for WhatsApp etc.
    - Print PDF - an A4 sheet; pick the layout from the dropdown next to the button: 1 × A4, 2 × A5 side-by-side, or 4 × A6 in a grid (with cut guides)
 
+## Cinema trip signup
+
+A signup page for cinema trips (spaces-left counter, waitlist, email confirmations, one-click cancel):
+
+**https://mbeavitt.github.io/film_club/signup/**
+
+The backend is a Google Sheet with Apps Script. Setup and how to run each trip are in [`signup/README.md`](signup/README.md).
 
 ### For whoever maintains this
 

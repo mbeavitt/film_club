@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Darwin Film Club · Cinema trip</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111114; font-family: 'Outfit', sans-serif; color: #111114; }
+  a { color: #c7432a; }
+  a:hover { color: #8f2c19; }
+  .page { max-width: 640px; margin: 0 auto; background: #fff; min-height: 100vh; }
+  header { height: 56px; background: #111114; display: flex; align-items: center; padding: 0 22px; }
+  header span { color: #fff; font-weight: 500; font-size: 17px; }
+  .hero { height: 320px; background: linear-gradient(160deg, #3a3236, #17141a) center / cover no-repeat; }
+  .sheet { position: relative; margin-top: -28px; background: #fff; border-radius: 28px 28px 0 0; padding: 28px 22px 48px; display: flex; flex-direction: column; gap: 26px; }
+  .titlerow { display: flex; align-items: center; gap: 12px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+  h1 a { color: #111114; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: #d9d4d8; }
+  h1 a:hover { text-decoration-color: #c7432a; color: #111114; }
+  .cert { flex: none; display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: #c7432a; color: #fff; font-size: 13px; font-weight: 700; align-items: center; justify-content: center; }
+  .cinema { font-size: 18px; font-weight: 600; text-decoration: none; display: inline-block; margin-top: 6px; }
+  .counter { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 16px; background: #fbf1ee; }
+  .counter .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .label { font-size: 15px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+  .counter .label { font-size: 13px; letter-spacing: 0.08em; }
+  .muted { color: #5b5560; }
+  .big { font-size: 44px; font-weight: 700; line-height: 1; }
+  .big small { font-size: 20px; font-weight: 500; color: #5b5560; }
+  .bar { height: 10px; border-radius: 10px; background: #f0d6ce; overflow: hidden; }
+  .bar div { height: 10px; border-radius: 10px; background: #c7432a; width: 0; transition: width .4s; }
+  .detail { display: flex; flex-direction: column; gap: 4px; }
+  .detail .value { font-size: 20px; }
+  .detail .sub { font-size: 17px; color: #5b5560; }
+  .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-size: 17px; font-weight: 600; color: #c7432a; cursor: pointer; text-align: left; margin-top: 4px; }
+  .cal-options { display: flex; gap: 18px; font-size: 16px; margin-top: 4px; }
+  .credit { margin: 0; font-size: 12px; color: #8a838c; }
+  .credit a { color: inherit; }
+  hr { border: 0; height: 1px; background: #e7e3e6; margin: 0; }
+  form, .box { display: flex; flex-direction: column; gap: 12px; }
+  h2 { margin: 0; font-size: 24px; font-weight: 700; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+  input { height: 50px; border-radius: 10px; border: 1.5px solid #d9d4d8; padding: 0 14px; font: inherit; font-size: 16px; color: #111114; }
+  input:focus { outline: 2px solid #c7432a; outline-offset: 1px; border-color: #c7432a; }
+  .btn { height: 56px; border-radius: 12px; border: 2px solid #c7432a; background: #c7432a; color: #fff; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+  .btn:hover { color: #fff; filter: brightness(0.93); }
+  .btn.dark { background: #111114; border-color: #111114; }
+  .btn.ghost { background: #fff; color: #c7432a; }
+  .btn.ghost:hover { color: #c7432a; background: #fbf1ee; }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
+  .box { padding: 22px; border-radius: 16px; border: 2px solid #111114; gap: 14px; }
+  .box .head { font-size: 26px; font-weight: 700; }
+  .box p { margin: 0; font-size: 16px; line-height: 1.5; color: #3b3740; }
+  .error { color: #b42318; font-size: 15px; min-height: 1em; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  .loading { padding: 80px 22px; text-align: center; color: #5b5560; }
+  .demo { background: #fff3c4; color: #5c4400; font-size: 13px; padding: 8px 22px; }
+  .error:empty { display: none; }
+  [hidden] { display: none !important; }
+  @media (min-width: 700px) {
+    body { padding: 32px 0; }
+    .page { min-height: 0; border-radius: 18px; overflow: hidden; }
+    .hero { height: 360px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header><span>Darwin Film Club</span></header>
+  <div class="demo" id="demoNote" hidden>Demo mode: nothing is saved. Set API_URL at the bottom of this file to go live.</div>
+
+  <div class="loading" id="loading">Loading…</div>
+
+  <main id="main" hidden>
+    <div class="hero" id="hero" role="img" aria-label="Film still"></div>
+    <div class="sheet">
+      <div>
+        <div class="titlerow">
+          <h1><a id="filmLink" href="#" target="_blank" rel="noopener"></a></h1>
+          <span class="cert" id="cert" hidden></span>
+        </div>
+        <a class="cinema" id="cinema" target="_blank" rel="noopener"></a>
+      </div>
+
+      <div class="counter">
+        <div class="top"><span class="label">Spaces left</span><span class="muted" id="goingCount"></span></div>
+        <div class="big" id="bigCount"></div>
+        <div class="bar"><div id="barFill"></div></div>
+      </div>
+
+      <div class="detail">
+        <span class="label">Showtime</span>
+        <span class="value" id="showtime"></span>
+        <span class="sub" id="screen"></span>
+        <button class="linkbtn" id="calBtn" type="button" aria-expanded="false">Add to calendar</button>
+        <div class="cal-options" id="calOptions" hidden>
+          <a id="gcal" target="_blank" rel="noopener">Google Calendar</a>
+          <a id="ics" download="film-club.ics">Apple / Outlook</a>
+        </div>
+      </div>
+
+      <div class="detail" id="meetBlock">
+        <span class="label">Meet</span>
+        <span class="value" id="meet"></span>
+      </div>
+
+      <hr>
+
+      <!-- sign up -->
+      <form id="form" hidden novalidate>
+        <h2 id="formTitle">Sign up</h2>
+        <label>Name<input name="name" autocomplete="name" placeholder="First and last name" required></label>
+        <label>Email<input name="email" type="email" autocomplete="email" placeholder="you@cam.ac.uk" required></label>
+        <label>WhatsApp number<input name="phone" type="tel" autocomplete="tel" placeholder="07…"></label>
+        <div class="error" id="formError" role="alert"></div>
+        <button class="btn" id="submitBtn" type="submit">Count me in</button>
+      </form>
+
+      <!-- signed up / waitlisted -->
+      <div class="box" id="doneBox" hidden>
+        <div class="head" id="doneHead"></div>
+        <p id="doneText"></p>
+        <a class="btn dark" id="waBtn" target="_blank" rel="noopener" hidden>Join the WhatsApp group</a>
+        <button class="btn ghost" id="cancelStart" type="button">Can't make it? Cancel</button>
+        <div class="row" id="cancelConfirm" hidden>
+          <button class="btn" id="cancelYes" type="button">Yes, cancel</button>
+          <button class="btn ghost" id="cancelNo" type="button">Keep my spot</button>
+        </div>
+        <div class="error" id="doneError" role="alert"></div>
+      </div>
+
+      <!-- arrived from the cancel link in an email -->
+      <div class="box" id="emailCancelBox" hidden>
+        <div class="head">Cancel your spot?</div>
+        <p id="emailCancelText"></p>
+        <div class="row">
+          <button class="btn" id="emailCancelYes" type="button">Yes, cancel</button>
+          <button class="btn ghost" id="emailCancelNo" type="button">Keep my spot</button>
+        </div>
+        <div class="error" id="emailCancelError" role="alert"></div>
+      </div>
+
+      <!-- after cancelling, or closed -->
+      <div class="box" id="msgBox" hidden>
+        <div class="head" id="msgHead"></div>
+        <p id="msgText"></p>
+      </div>
+
+      <p class="credit" id="credit" hidden>Film image from <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    </div>
+  </main>
+</div>
+
+<script>
+// Paste the web app URL from Apps Script here (see signup/README.md).
+// Leave it empty, or add ?demo to the page URL, to try the page with made-up data.
+const API_URL = '';
+
+const TOKEN_KEY = 'dfc-signup-token';
+const params = new URLSearchParams(location.search);
+const DEMO = !API_URL || params.has('demo');
+const $ = (id) => document.getElementById(id);
+let ev = null;
+
+// ---------- storage (can fail in private mode) ----------
+const store = {
+  get() { try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; } },
+  set(v) { try { localStorage.setItem(TOKEN_KEY, v); } catch (e) {} },
+  clear() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} },
+};
+
+// ---------- API ----------
+async function api(method, data) {
+  if (DEMO) return demoApi(method, data);
+  let res;
+  if (method === 'GET') {
+    const q = new URLSearchParams(data || {}).toString();
+    res = await fetch(API_URL + (q ? '?' + q : ''));
+  } else {
+    // text/plain body keeps this a "simple" request, which Apps Script accepts
+    res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(data) });
+  }
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'Something went wrong.');
+  return json;
+}
+
+// ---------- rendering ----------
+const fmtDate = (iso) => new Date(iso).toLocaleString('en-GB', {
+  timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+}).replace(' at ', ', ').replace(/\s?(am|pm)$/i, (m) => ' ' + m.trim().toLowerCase());
+
+function renderEvent(data) {
+  ev = data;
+  document.title = data.film_title + ' · Darwin Film Club';
+  if (data.image_url) $('hero').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.05), rgba(0,0,0,0.25)), url("${data.image_url}")`;
+  $('credit').hidden = !String(data.image_url || '').includes('image.tmdb.org');
+  $('hero').setAttribute('aria-label', 'Still from ' + data.film_title);
+  $('filmLink').textContent = data.film_title;
+  $('filmLink').href = data.film_url || '#';
+  $('cert').textContent = data.certificate;
+  $('cert').hidden = !data.certificate;
+  $('cinema').textContent = data.cinema + (data.cinema_url ? ' ↗' : '');
+  if (data.cinema_url) $('cinema').href = data.cinema_url; else $('cinema').removeAttribute('href');
+
+  const left = data.left;
+  $('goingCount').textContent = data.going + ' going';
+  $('bigCount').innerHTML = '';
+  if (left > 0) {
+    $('bigCount').append(String(left), ' ');
+    const s = document.createElement('small'); s.textContent = 'of ' + data.capacity; $('bigCount').append(s);
+  } else {
+    $('bigCount').style.fontSize = '32px';
+    $('bigCount').textContent = 'Full' + (data.waitlist ? ' · ' + data.waitlist + ' on the waitlist' : '');
+  }
+  if (left > 0) $('bigCount').style.fontSize = '';
+  $('barFill').style.width = (data.capacity ? Math.min(100, data.going / data.capacity * 100) : 0) + '%';
+
+  $('showtime').textContent = data.showtime ? fmtDate(data.showtime) : '';
+  $('screen').textContent = data.screen;
+  $('screen').hidden = !data.screen;
+  const meet = [data.meet_time, data.meet_place].filter(Boolean).join(', ');
+  $('meet').textContent = meet;
+  $('meetBlock').hidden = !meet;
+  setupCalendar(data);
+
+  $('formTitle').textContent = left > 0 ? 'Sign up' : 'Join the waitlist';
+  $('submitBtn').textContent = left > 0 ? 'Count me in' : 'Join the waitlist';
+  $('loading').hidden = true;
+  $('main').hidden = false;
+}
+
+function show(which) {
+  for (const id of ['form', 'doneBox', 'emailCancelBox', 'msgBox']) $(id).hidden = id !== which;
+}
+
+function showForm() {
+  if (ev && !ev.open) return showMessage('Signups are closed', 'Keep an eye on the group chat for the next trip.');
+  show('form');
+}
+
+function showMessage(head, text) {
+  $('msgHead').textContent = head;
+  $('msgText').textContent = text;
+  show('msgBox');
+}
+
+function showDone(status, already) {
+  const going = status === 'going';
+  $('doneHead').textContent = going ? "You're in!" : "You're on the waitlist";
+  $('doneText').textContent = (already ? "You'd already signed up with that email. " : '') + (going
+    ? "We've emailed you a confirmation, with a cancel link in case your plans change."
+    : "We'll email you straight away if a space opens up. Your cancel link is in that email too.");
+  $('waBtn').hidden = !(going && ev.whatsapp_link);
+  if (ev.whatsapp_link) $('waBtn').href = ev.whatsapp_link;
+  $('cancelStart').hidden = false;
+  $('cancelConfirm').hidden = true;
+  $('doneError').textContent = '';
+  show('doneBox');
+}
+
+// ---------- calendar ----------
+function setupCalendar(data) {
+  if (!data.showtime) { $('calBtn').hidden = true; return; }
+  const start = new Date(data.showtime);
+  const mins = data.runtime ? data.runtime + 25 : 150; // film plus trailers
+  const end = new Date(start.getTime() + mins * 60000);
+  const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const title = 'Film Club: ' + data.film_title;
+  const meet = [data.meet_time, data.meet_place].filter(Boolean).join(', ');
+  const details = (meet ? 'Meet ' + meet + '. ' : '') + location.href.split('?')[0];
+  const where = [data.cinema, data.screen].filter(Boolean).join(', ');
+  $('gcal').href = 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+    action: 'TEMPLATE', text: title, dates: stamp(start) + '/' + stamp(end), details, location: where,
+  });
+  const esc = (s) => String(s).replace(/[\\;,]/g, (c) => '\\' + c);
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Darwin Film Club//EN', 'BEGIN:VEVENT',
+    'UID:' + (data.event_id || stamp(start)) + '@darwin-film-club', 'DTSTAMP:' + stamp(new Date()),
+    'DTSTART:' + stamp(start), 'DTEND:' + stamp(end), 'SUMMARY:' + esc(title),
+    'LOCATION:' + esc(where), 'DESCRIPTION:' + esc(details), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  $('ics').href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+}
+
+$('calBtn').addEventListener('click', () => {
+  const open = $('calOptions').hidden;
+  $('calOptions').hidden = !open;
+  $('calBtn').setAttribute('aria-expanded', String(open));
+});
+
+// ---------- actions ----------
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const data = { action: 'signup', name: f.get('name').trim(), email: f.get('email').trim(), phone: f.get('phone').trim() };
+  if (!data.name) return ($('formError').textContent = 'Please add your name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return ($('formError').textContent = "That email address doesn't look right.");
+  $('formError').textContent = '';
+  $('submitBtn').disabled = true;
+  $('submitBtn').textContent = 'Saving…';
+  try {
+    const res = await api('POST', data);
+    store.set(res.token);
+    renderEvent(res);
+    showDone(res.status, res.already);
+  } catch (err) {
+    $('formError').textContent = err.message;
+    renderEvent(ev);
+  } finally {
+    $('submitBtn').disabled = false;
+  }
+});
+
+async function doCancel(token, errorEl, buttons) {
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    const res = await api('POST', { action: 'cancel', token });
+    store.clear();
+    history.replaceState(null, '', location.pathname);
+    renderEvent(res);
+    showMessage('Spot cancelled', 'Thanks for letting us know. Changed your mind? You can sign up again below.');
+    $('form').hidden = !ev.open;
+  } catch (err) {
+    errorEl.textContent = err.message;
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+$('cancelStart').addEventListener('click', () => { $('cancelStart').hidden = true; $('cancelConfirm').hidden = false; });
+$('cancelNo').addEventListener('click', () => { $('cancelStart').hidden = false; $('cancelConfirm').hidden = true; });
+$('cancelYes').addEventListener('click', () => doCancel(store.get(), $('doneError'), [$('cancelYes'), $('cancelNo')]));
+
+// ---------- start ----------
+async function start() {
+  $('demoNote').hidden = !DEMO;
+  const emailToken = params.get('cancel');
+  const saved = store.get();
+  try {
+    if (emailToken) {
+      const res = await api('GET', { action: 'status', token: emailToken });
+      renderEvent(res);
+      if (res.status === 'going' || res.status === 'waitlist') {
+        $('emailCancelText').textContent = (res.name ? res.name + ', this' : 'This') +
+          ' will give up your ' + (res.status === 'going' ? 'spot' : 'place on the waitlist') + ' for ' + res.film_title + '.';
+        show('emailCancelBox');
+        $('emailCancelYes').onclick = () => doCancel(emailToken, $('emailCancelError'), [$('emailCancelYes'), $('emailCancelNo')]);
+        $('emailCancelNo').onclick = () => { history.replaceState(null, '', location.pathname); store.set(emailToken); showDone(res.status); };
+      } else {
+        history.replaceState(null, '', location.pathname);
+        showMessage("There's nothing to cancel", 'That signup has already been cancelled, or was for an earlier trip.');
+      }
+    } else if (saved) {
+      const res = await api('GET', { action: 'status', token: saved });
+      renderEvent(res);
+      if (res.status === 'going' || res.status === 'waitlist') showDone(res.status);
+      else { store.clear(); showForm(); }
+    } else {
+      renderEvent(await api('GET'));
+      showForm();
+    }
+  } catch (err) {
+    $('loading').textContent = "Couldn't load the trip details. Try refreshing in a moment.";
+  }
+}
+
+// ---------- demo data (used when API_URL is empty) ----------
+const demo = {
+  event: {
+    ok: true, event_id: 'demo', film_title: 'You Can See Everything', certificate: '15',
+    film_url: 'https://letterboxd.com/search/films/You%20Can%20See%20Everything/', image_url: '', runtime: null,
+    showtime: '2026-12-06T19:00:00Z', screen: 'Screen 1', cinema: 'Arts Picturehouse Cambridge',
+    cinema_url: 'https://www.picturehouses.com/cinema/arts-picturehouse-cambridge',
+    meet_time: '6:50 pm', meet_place: "Porters' Lodge", capacity: 10, going: 6, waitlist: 0, open: true,
+    whatsapp_link: 'https://chat.whatsapp.com/',
+  },
+  people: {},
+};
+async function demoApi(method, data) {
+  await new Promise((r) => setTimeout(r, 300));
+  const e = demo.event;
+  const snap = () => ({ ...e, left: Math.max(0, e.capacity - e.going) });
+  if (method === 'GET' && data && data.action === 'status') {
+    const p = demo.people[data.token];
+    return { ...snap(), status: p ? p.status : 'none', name: p && p.name };
+  }
+  if (method === 'GET') return snap();
+  if (data.action === 'signup') {
+    const status = e.going < e.capacity ? 'going' : 'waitlist';
+    if (status === 'going') e.going++; else e.waitlist++;
+    const token = 'demo-' + Math.random().toString(36).slice(2);
+    demo.people[token] = { status, name: data.name };
+    return { ...snap(), status, token };
+  }
+  if (data.action === 'cancel') {
+    const p = demo.people[data.token];
+    if (p && p.status === 'going') { if (e.waitlist) e.waitlist--; else e.going--; }
+    if (p && p.status === 'waitlist') e.waitlist--;
+    if (p) p.status = 'cancelled';
+    return { ...snap(), status: 'cancelled' };
+  }
+}
+
+start();
+</script>
+</body>
+</html>
