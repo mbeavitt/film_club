@@ -288,6 +288,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Film Club')
     .addItem('Show contact list', 'showContacts')
     .addItem('Move people off the waitlist', 'promoteNow')
+    .addItem('Delete signups from past trips', 'deletePastSignups')
     .addSeparator()
     .addItem('Set up sheets', 'setup')
     .addToUi();
@@ -295,6 +296,25 @@ function onOpen() {
 
 function promoteNow() {
   try { withLock_(promote_); } finally { sendQueuedEmails_(); }
+}
+
+/** Removes every signup whose event_id isn't the current trip's (the privacy page promises this). */
+function deletePastSignups() {
+  var ui = SpreadsheetApp.getUi();
+  var current = event_().event_id;
+  withLock_(function () {
+    var sh = signupsSheet_();
+    var values = sh.getDataRange().getValues();
+    var old = 0;
+    for (var i = 1; i < values.length; i++) if (String(values[i][COL.event]) !== current) old++;
+    if (!old) { ui.alert('There are no signups from past trips.'); return; }
+    var ok = ui.alert('Delete ' + old + ' signup' + (old === 1 ? '' : 's') + ' from past trips?',
+      'Signups for the current trip (' + current + ') are kept.', ui.ButtonSet.OK_CANCEL);
+    if (ok !== ui.Button.OK) return;
+    for (var j = values.length - 1; j >= 1; j--) {
+      if (String(values[j][COL.event]) !== current) sh.deleteRow(j + 1);
+    }
+  });
 }
 
 function showContacts() {

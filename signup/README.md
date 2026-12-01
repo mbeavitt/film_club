@@ -29,6 +29,10 @@ Edit the **Event** tab. Give it a new `event_id` (any name, such as `dune-jan-20
 - **Close signups:** set `open` to `FALSE`.
 - **WhatsApp:** put a group invite link in `whatsapp_link`. It's shown to people who get a space.
 
+## Privacy
+
+`privacy.html` (linked from the form and the bottom of the page) promises that signups are deleted within a month of the trip. Once a trip is done and you've switched `event_id` to the next one, use **Film Club → Delete signups from past trips**. It keeps only the current trip's signups.
+
 ## Messaging everyone
 
 In the Sheet, **Film Club → Show contact list** shows the going and waitlist emails (comma-separated, ready for BCC) and the phone numbers.
