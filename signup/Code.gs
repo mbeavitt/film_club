@@ -43,6 +43,7 @@ function doPost(e) {
 
 function signup_(body) {
   var ev = event_();
+  if (notYetOpen_(ev)) throw new Error('Signups aren\'t open yet.');
   if (!ev.open) throw new Error('Signups are closed for this trip.');
   var name = clean_(body.name, 80), email = clean_(body.email, 120).toLowerCase(), phone = clean_(body.phone, 30);
   if (!name) throw new Error('Please add your name.');
@@ -113,17 +114,26 @@ function event_() {
     if (!k || k === 'setting') return;
     var v = r[1];
     if (v instanceof Date && k === 'event_id') v = Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
-    else if (v instanceof Date && k !== 'showtime') v = Utilities.formatDate(v, TZ, 'h:mm a').toLowerCase();
+    else if (v instanceof Date && k !== 'showtime' && k !== 'opens_at') v = Utilities.formatDate(v, TZ, 'h:mm a').toLowerCase();
     ev[k] = v;
   });
   ev.capacity = Number(ev.capacity) || 0;
   ev.open = !(ev.open === false || String(ev.open).toUpperCase() === 'FALSE');
   ev.event_id = String(ev.event_id || '');
+  ev.opens_at = ev.opens_at instanceof Date ? ev.opens_at : null;
   return ev;
+}
+
+/** True until the opens_at time. Before then the page gets no trip details. */
+function notYetOpen_(ev) {
+  return !!(ev.opens_at && new Date() < ev.opens_at);
 }
 
 function publicEvent_() {
   var ev = event_();
+  if (notYetOpen_(ev)) {
+    return { ok: true, upcoming: true, opens_at: ev.opens_at.toISOString(), now: new Date().toISOString(), event_id: ev.event_id };
+  }
   var rows = rowsForEvent_(signupsSheet_(), ev.event_id);
   var going = rows.filter(function (r) { return r.data[COL.status] === 'going'; }).length;
   var waitlist = rows.filter(function (r) { return r.data[COL.status] === 'waitlist'; }).length;
@@ -287,6 +297,7 @@ function setup() {
       ['meet_place', "Porters' Lodge", ''],
       ['capacity', 10, 'Raise this any time; the waitlist moves up automatically'],
       ['open', true, 'Set to FALSE to close signups'],
+      ['opens_at', '', 'Optional date and time. Before it, the page shows only a countdown'],
       ['whatsapp_link', '', 'Group invite link, shown to people who are going'],
       ['signup_page_url', 'https://mbeavitt.github.io/film_club/signup/', 'Used for cancel links in emails'],
       ['film_url', '', 'Optional override for where the title links'],
@@ -295,6 +306,7 @@ function setup() {
     ev.getRange(1, 1, rows.length, 3).setValues(rows);
     ev.getRange('B10').setNumberFormat('@').setValue('6:50 pm');
     ev.getRange('B6').setNumberFormat('ddd d mmm yyyy, h:mm am/pm');
+    ev.getRange('B14').setNumberFormat('ddd d mmm yyyy, h:mm am/pm');
     ev.getRange('A1:C1').setFontWeight('bold');
     ev.setColumnWidth(1, 150); ev.setColumnWidth(2, 320); ev.setColumnWidth(3, 380);
     ev.setFrozenRows(1);

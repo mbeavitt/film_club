@@ -25,6 +25,7 @@ If you change `Code.gs` later, use **Deploy → Manage deployments → Edit → 
 Edit the **Event** tab. Give it a new `event_id` (any name, such as `dune-jan-2027`) so the counter starts from zero, then update the film, showtime, capacity and so on. Old signups stay in the Signups tab under their old `event_id`.
 
 - **Capacity:** raise it at any time. The waitlist moves up automatically the next time someone opens the page, or use **Film Club → Move people off the waitlist**. People who move up get an email.
+- **Open at a set time:** put a date and time in `opens_at`. Until then the page shows only a countdown (no film, time or counter) and signups are refused by the server, so it can't be got round from the browser. When the countdown ends, open pages load the trip automatically. Leave it blank to open straight away. Try it with `?demo&soon`.
 - **Close signups:** set `open` to `FALSE`.
 - **WhatsApp:** put a group invite link in `whatsapp_link`. It's shown to people who get a space.
 

@@ -58,6 +58,10 @@
   .loading { padding: 80px 22px; text-align: center; color: #5b5560; }
   .demo { background: #fff3c4; color: #5c4400; font-size: 13px; padding: 8px 22px; }
   .error:empty { display: none; }
+  .soon { padding: 72px 22px 88px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
+  .soon .label { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #5b5560; }
+  .soon .when { font-size: 26px; font-weight: 700; }
+  .soon .count { font-size: 44px; font-weight: 700; color: #c7432a; font-variant-numeric: tabular-nums; }
   [hidden] { display: none !important; }
   @media (min-width: 700px) {
     body { padding: 32px 0; }
@@ -72,6 +76,12 @@
   <div class="demo" id="demoNote" hidden>Demo mode: nothing is saved. Set API_URL at the bottom of this file to go live.</div>
 
   <div class="loading" id="loading">Loading…</div>
+
+  <div class="soon" id="soon" hidden>
+    <span class="label">Signups open</span>
+    <span class="when" id="soonWhen"></span>
+    <span class="count" id="soonCount"></span>
+  </div>
 
   <main id="main" hidden>
     <div class="hero" id="hero" role="img" aria-label="Film still"></div>
@@ -192,7 +202,35 @@ const fmtDate = (iso) => new Date(iso).toLocaleString('en-GB', {
   timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
 }).replace(' at ', ', ').replace(/\s?(am|pm)$/i, (m) => ' ' + m.trim().toLowerCase());
 
+let soonTimer = null;
+function renderSoon(data) {
+  // Count down using the server's clock, so a wrong phone clock doesn't matter.
+  const opens = new Date(data.opens_at).getTime();
+  const skew = new Date(data.now).getTime() - Date.now();
+  $('soonWhen').textContent = fmtDate(data.opens_at);
+  $('loading').hidden = true;
+  $('main').hidden = true;
+  $('soon').hidden = false;
+  clearInterval(soonTimer);
+  const tick = () => {
+    const ms = opens - (Date.now() + skew);
+    if (ms <= 0) {
+      clearInterval(soonTimer);
+      $('soonCount').textContent = 'Opening…';
+      setTimeout(start, 1000 + Math.random() * 2000); // spread out the rush a little
+      return;
+    }
+    const t = Math.ceil(ms / 1000), d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600);
+    const m = Math.floor(t % 3600 / 60), sec = t % 60, pad = (n) => String(n).padStart(2, '0');
+    $('soonCount').textContent = (d ? d + 'd ' : '') + (d || h ? h + ':' + pad(m) : m) + ':' + pad(sec);
+  };
+  tick();
+  soonTimer = setInterval(tick, 1000);
+}
+
 function renderEvent(data) {
+  if (data.upcoming) return renderSoon(data);
+  $('soon').hidden = true;
   ev = data;
   document.title = data.film_title + ' · Darwin Film Club';
   if (data.image_url) $('hero').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.05), rgba(0,0,0,0.25)), url("${data.image_url}")`;
@@ -237,6 +275,7 @@ function show(which) {
 }
 
 function showForm() {
+  if (!$('soon').hidden) return;
   if (ev && !ev.open) return showMessage('Signups are closed', 'Keep an eye on the group chat for the next trip.');
   show('form');
 }
@@ -248,6 +287,7 @@ function showMessage(head, text) {
 }
 
 function showDone(status, already) {
+  if (!$('soon').hidden) return;
   const going = status === 'going';
   $('doneHead').textContent = going ? "You're in!" : "You're on the waitlist";
   $('doneText').textContent = (already ? "You'd already signed up with that email. " : '') + (going
@@ -384,6 +424,10 @@ async function demoApi(method, data) {
   if (method === 'GET' && data && data.action === 'status') {
     const p = demo.people[data.token];
     return { ...snap(), status: p ? p.status : 'none', name: p && p.name };
+  }
+  if (method === 'GET' && params.has('soon') && !demo.openAt) demo.openAt = Date.now() + 15000;
+  if (method === 'GET' && demo.openAt > Date.now()) {
+    return { ok: true, upcoming: true, opens_at: new Date(demo.openAt).toISOString(), now: new Date().toISOString() };
   }
   if (method === 'GET') return snap();
   if (data.action === 'signup') {
