@@ -295,7 +295,7 @@ function showDone(status, already) {
     : "We'll email you straight away if a space opens up. Your cancel link is in that email too.");
   $('waBtn').hidden = !(going && ev.whatsapp_link);
   if (ev.whatsapp_link) $('waBtn').href = ev.whatsapp_link;
-  $('cancelStart').hidden = false;
+  $('cancelStart').hidden = !store.get(); // a repeat signup on a new device has no token; the email has the cancel link
   $('cancelConfirm').hidden = true;
   $('doneError').textContent = '';
   show('doneBox');
@@ -341,7 +341,7 @@ $('form').addEventListener('submit', async (e) => {
   $('submitBtn').textContent = 'Saving…';
   try {
     const res = await api('POST', data);
-    store.set(res.token);
+    if (res.token) store.set(res.token);
     renderEvent(res);
     showDone(res.status, res.already);
   } catch (err) {

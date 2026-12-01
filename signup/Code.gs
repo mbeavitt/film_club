@@ -53,7 +53,8 @@ function signup_(body) {
   var rows = rowsForEvent_(sh, ev.event_id);
   var existing = rows.filter(function (r) { return r.data[COL.email] === email && r.data[COL.status] !== 'cancelled'; })[0];
   if (existing) {
-    return Object.assign(publicEvent_(), { ok: true, already: true, status: existing.data[COL.status], token: existing.data[COL.token] });
+    // No token here: anyone can type someone else's email, and the token is what lets you cancel.
+    return Object.assign(publicEvent_(), { ok: true, already: true, status: existing.data[COL.status] });
   }
 
   var going = rows.filter(function (r) { return r.data[COL.status] === 'going'; }).length;
